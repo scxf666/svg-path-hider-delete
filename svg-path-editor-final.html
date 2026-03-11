@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SVG 路径隐藏编辑器 - Path Hider</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        .header h1 {
+            color: #333;
+            font-size: 28px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .version {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .lang-selector { display: flex; gap: 8px; }
+        .lang-btn {
+            padding: 8px 16px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            font-size: 13px;
+        }
+        .lang-btn:hover {
+            background: #667eea;
+            color: white;
+            transform: translateY(-2px);
+        }
+        .lang-btn.active {
+            background: #667eea;
+            color: white;
+            box-shadow: 0 4px 8px rgba(102, 126, 234, 0.3);
+        }
+        .author-info {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #666;
+            font-size: 13px;
+        }
+        .controls {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .control-group { display: flex; align-items: center; gap: 8px; }
+        .file-info {
+            flex: 1;
+            padding: 12px 18px;
+            background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+            border-radius: 8px;
+            color: #1976D2;
+            font-weight: bold;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        button {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.3s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        button:hover { transform: translateY(-2px); box-shadow: 0 6px 12px rgba(0,0,0,0.15); }
+        button:active { transform: translateY(0); }
+        button.danger { background: linear-gradient(135deg, #f44336 0%, #e91e63 100%); }
+        button.info { background: linear-gradient(135deg, #2196F3 0%, #1976D2 100%); }
+        button.success { background: linear-gradient(135deg, #4CAF50 0%, #8BC34A 100%); }
+        button:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+        .workspace { display: grid; grid-template-columns: 1fr 350px; gap: 20px; margin-bottom: 20px; }
+        .svg-container {
+            border: 3px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 20px;
+            background: #fafafa;
+            min-height: 600px;
+            overflow: auto;
+            position: relative;
+        }
+        .svg-container svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+        .svg-container svg path {
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        .svg-container svg path:hover {
+            stroke: #ff9800 !important;
+            stroke-width: 5px !important;
+            filter: drop-shadow(0 0 5px rgba(255, 152, 0, 0.8));
+        }
+        .svg-container svg path.deleted {
+            opacity: 0.3;
+            stroke: #999 !important;
+            stroke-dasharray: 5, 5;
+        }
+        .right-panel { display: flex; flex-direction: column; gap: 15px; }
+        .path-list {
+            flex: 1;
+            border: 3px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 15px;
+            background: #fafafa;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        .path-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px;
+            margin-bottom: 8px;
+            background: white;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .path-item:hover {
+            border-color: #ff9800;
+            background: #fff3e0;
+            transform: translateX(5px);
+        }
+        .path-item.hover {
+            border-color: #f44336;
+            background: #ffebee;
+            box-shadow: 0 2px 8px rgba(244, 67, 54, 0.2);
+        }
+        .path-item.deleted {
+            opacity: 0.5;
+            text-decoration: line-through;
+            background: #f5f5f5;
+        }
+        .path-item .path-number {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: bold;
+            min-width: 30px;
+            text-align: center;
+        }
+        .path-item .path-info { flex: 1; font-size: 14px; color: #333; }
+        .path-item .action-btn {
+            padding: 6px 12px;
+            font-size: 12px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .path-item .toggle-btn {
+            background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%);
+            color: white;
+        }
+        .undo-panel {
+            padding: 15px;
+            background: linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%);
+            border-radius: 10px;
+            border-left: 5px solid #ff9800;
+        }
+        .undo-panel h3 { color: #f57c00; margin-bottom: 10px; font-size: 14px; }
+        .undo-list { max-height: 150px; overflow-y: auto; }
+        .undo-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px;
+            background: white;
+            margin-bottom: 5px;
+            border-radius: 5px;
+            font-size: 13px;
+        }
+        .undo-item button { padding: 4px 10px; font-size: 11px; }
+        .stats {
+            padding: 15px;
+            background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+            border-radius: 10px;
+            font-size: 14px;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .stats .stat-item { display: flex; align-items: center; gap: 8px; }
+        .stats strong { color: #1976D2; font-size: 18px; }
+        .tips {
+            margin-top: 20px;
+            padding: 20px;
+            background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+            border-radius: 10px;
+            border-left: 5px solid #4CAF50;
+            font-size: 13px;
+            color: #2e7d32;
+        }
+        .tips h3 { margin-bottom: 10px; }
+        .tips ul { margin-left: 20px; }
+        .tips li { margin-bottom: 6px; }
+        .file-input { display: none; }
+        .empty-state { text-align: center; padding: 100px 20px; color: #999; }
+        .empty-state-icon { font-size: 80px; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>
+                <span>✂️</span>
+                <span id="title">SVG 路径隐藏编辑器</span>
+                <span class="version">Path Hider v3.0</span>
+            </h1>
+            <div class="lang-selector">
+                <button class="lang-btn active" id="lang-zh">中文</button>
+                <button class="lang-btn" id="lang-en">English</button>
+                <button class="lang-btn" id="lang-ja">日本語</button>
+                <button class="lang-btn" id="lang-ko">한국어</button>
+            </div>
+        </div>
+        
+        <div class="author-info">
+            <span id="author">作者：Qwen3.5</span> | 
+            <span id="origin">我来自意外</span>
+        </div>
+        
+        <div class="controls">
+            <div class="control-group">
+                <button onclick="document.getElementById('fileInput').click()">
+                    <span id="openFile">📂 打开 SVG 文件</span>
+                </button>
+                <input type="file" id="fileInput" class="file-input" accept=".svg" onchange="loadSVG(event)">
+            </div>
+            
+            <div class="file-info" id="fileInfo" style="display: none;">
+                <span>📄</span>
+                <span id="fileName"></span>
+            </div>
+            
+            <div class="control-group">
+                <button onclick="toggleAll(true)" id="showAll">全部显示</button>
+                <button onclick="toggleAll(false)" id="hideAll">全部隐藏</button>
+            </div>
+            
+            <div class="control-group">
+                <button class="danger" onclick="deleteSelected()" id="deleteHidden">删除隐藏的</button>
+                <button class="success" onclick="saveSVG()" id="save">💾 保存修改</button>
+            </div>
+            
+            <div class="control-group">
+                <button class="info" onclick="undo()" id="undoBtn" disabled><span id="undo">↶ 撤销</span></button>
+                <button class="info" onclick="clearUndo()" id="clearUndoBtn"><span id="clearUndo">清空撤销</span></button>
+            </div>
+        </div>
+        
+        <div class="workspace">
+            <div class="svg-container" id="svgContainer">
+                <div class="empty-state">
+                    <div class="empty-state-icon">📁</div>
+                    <p id="emptyState">请点击"打开 SVG 文件"加载文件</p>
+                </div>
+            </div>
+            
+            <div class="right-panel">
+                <div class="path-list" id="pathList">
+                    <div class="empty-state">
+                        <p id="emptyPathList">路径列表将在这里显示</p>
+                    </div>
+                </div>
+                
+                <div class="undo-panel" id="undoPanel" style="display: none;">
+                    <h3><span id="undoHistory">📋 撤销历史</span> <span id="clickToRestore">（点击恢复）</span></h3>
+                    <div class="undo-list" id="undoList"></div>
+                </div>
+                
+                <div class="stats" id="stats">
+                    <div class="stat-item">
+                        <span id="total">总路径数：</span>
+                        <strong id="totalCount">0</strong>
+                    </div>
+                    <div class="stat-item">
+                        <span id="visible">显示中：</span>
+                        <strong id="visibleCount">0</strong>
+                    </div>
+                    <div class="stat-item">
+                        <span id="hidden">已隐藏：</span>
+                        <strong id="hiddenCount">0</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="tips">
+            <h3><span id="tipsTitle">💡 使用提示</span></h3>
+            <ul id="tipsList">
+                <li><strong>鼠标悬停</strong>：路径高亮显示（橙色），右侧列表项同步高亮</li>
+                <li><strong>点击路径</strong> 或 <strong>点击"隐藏"按钮</strong>：切换显示/隐藏状态</li>
+                <li><strong>删除隐藏的</strong>：永久删除已隐藏的路径（可撤销）</li>
+                <li><strong>撤销</strong>：恢复最近一次的操作（支持 20 次撤销）</li>
+                <li><strong>保存修改</strong>：下载最终的 SVG 文件</li>
+            </ul>
+        </div>
+    </div>
+    
+    <script>
+        const translations = {
+            zh: {
+                title: "SVG 路径隐藏编辑器",
+                author: "作者：Qwen3.5",
+                origin: "我来自意外",
+                openFile: "📂 打开 SVG 文件",
+                showAll: "全部显示",
+                hideAll: "全部隐藏",
+                deleteHidden: "删除隐藏的",
+                save: "💾 保存修改",
+                undo: "↶ 撤销",
+                clearUndo: "清空撤销",
+                emptyState: "请点击\"打开 SVG 文件\"加载文件",
+                emptyPathList: "路径列表将在这里显示",
+                undoHistory: "撤销历史",
+                clickToRestore: "（点击恢复）",
+                total: "总路径数：",
+                visible: "显示中：",
+                hidden: "已隐藏：",
+                hide: "隐藏",
+                show: "显示",
+                confirmDelete: "确定要删除 {count} 个隐藏的路径吗？\n此操作可以撤销。",
+                noHiddenPaths: "没有隐藏的路径可删除！",
+                noSVG: "没有可保存的 SVG！",
+                noUndo: "没有可撤销的操作！",
+                confirmClearUndo: "确定要清空所有撤销历史吗？",
+                tips: [
+                    "<strong>鼠标悬停</strong>：路径高亮显示（橙色），右侧列表项同步高亮",
+                    "<strong>点击路径</strong> 或 <strong>点击\"隐藏\"按钮</strong>：切换显示/隐藏状态",
+                    "<strong>删除隐藏的</strong>：永久删除已隐藏的路径（可撤销）",
+                    "<strong>撤销</strong>：恢复最近一次的操作（支持 20 次撤销）",
+                    "<strong>保存修改</strong>：下载最终的 SVG 文件"
+                ]
+            },
+            en: {
+                title: "SVG Path Hider",
+                author: "Author: Qwen3.5",
+                origin: "I come from an accident",
+                openFile: "📂 Open SVG File",
+                showAll: "Show All",
+                hideAll: "Hide All",
+                deleteHidden: "Delete Hidden",
+                save: "💾 Save Changes",
+                undo: "↶ Undo",
+                clearUndo: "Clear Undo",
+                emptyState: "Click 'Open SVG File' to load a file",
+                emptyPathList: "Path list will appear here",
+                undoHistory: "Undo History",
+                clickToRestore: "(Click to restore)",
+                total: "Total Paths:",
+                visible: "Visible:",
+                hidden: "Hidden:",
+                hide: "Hide",
+                show: "Show",
+                confirmDelete: "Are you sure you want to delete {count} hidden paths?\nThis action can be undone.",
+                noHiddenPaths: "No hidden paths to delete!",
+                noSVG: "No SVG to save!",
+                noUndo: "No actions to undo!",
+                confirmClearUndo: "Are you sure you want to clear all undo history?",
+                tips: [
+                    "<strong>Hover</strong>: Highlight path (orange) and list item",
+                    "<strong>Click path</strong> or <strong>'Hide' button</strong>: Toggle visibility",
+                    "<strong>Delete Hidden</strong>: Permanently delete hidden paths (undoable)",
+                    "<strong>Undo</strong>: Restore last action (supports 20 undos)",
+                    "<strong>Save Changes</strong>: Download final SVG file"
+                ]
+            },
+            ja: {
+                title: "SVG パス非表示エディタ",
+                author: "作者：Qwen3.5",
+                origin: "私は偶然から来た",
+                openFile: "📂 SVG ファイルを開く",
+                showAll: "すべて表示",
+                hideAll: "すべて非表示",
+                deleteHidden: "非表示を削除",
+                save: "💾 変更を保存",
+                undo: "↶ 元に戻す",
+                clearUndo: "履歴をクリア",
+                emptyState: "「SVG ファイルを開く」をクリックしてファイルを読み込んでください",
+                emptyPathList: "パスリストがここに表示されます",
+                undoHistory: "元に戻す履歴",
+                clickToRestore: "（クリックして復元）",
+                total: "総パス数：",
+                visible: "表示中：",
+                hidden: "非表示：",
+                hide: "非表示",
+                show: "表示",
+                confirmDelete: "{count} 個の非表示パスを削除しますか？\nこの操作は元に戻せます。",
+                noHiddenPaths: "削除する非表示パスがありません！",
+                noSVG: "保存する SVG がありません！",
+                noUndo: "元に戻す操作がありません！",
+                confirmClearUndo: "すべての履歴をクリアしますか？",
+                tips: [
+                    "<strong>ホバー</strong>：パスとリストアイテムをハイライト（オレンジ）",
+                    "<strong>パスをクリック</strong> または <strong>「非表示」ボタン</strong>：表示/非表示を切り替え",
+                    "<strong>非表示を削除</strong>：非表示のパスを永久削除（元に戻せる）",
+                    "<strong>元に戻す</strong>：最後の操作を復元（20 回まで対応）",
+                    "<strong>変更を保存</strong>：最終的な SVG ファイルをダウンロード"
+                ]
+            },
+            ko: {
+                title: "SVG 경로 숨김 편집기",
+                author: "저자：Qwen3.5",
+                origin: "나는 우연에서 왔다",
+                openFile: "📂 SVG 파일 열기",
+                showAll: "모두 표시",
+                hideAll: "모두 숨기기",
+                deleteHidden: "숨긴 항목 삭제",
+                save: "💾 변경 사항 저장",
+                undo: "↶ 실행 취소",
+                clearUndo: "기록 지우기",
+                emptyState: "'SVG 파일 열기'를 클릭하여 파일을 로드하세요",
+                emptyPathList: "경로 목록이 여기에 표시됩니다",
+                undoHistory: "실행 취소 기록",
+                clickToRestore: "（클릭하여 복원）",
+                total: "총 경로:",
+                visible: "표시 중:",
+                hidden: "숨김:",
+                hide: "숨기기",
+                show: "표시",
+                confirmDelete: "{count} 개의 숨긴 경로를 삭제하시겠습니까？\n이 작업은 취소할 수 있습니다.",
+                noHiddenPaths: "삭제할 숨긴 경로가 없습니다！",
+                noSVG: "저장할 SVG 가 없습니다！",
+                noUndo: "취소할 작업이 없습니다！",
+                confirmClearUndo: "모든 기록을 지우시겠습니까？",
+                tips: [
+                    "<strong>마우스 오버</strong>: 경로 및 목록 항목 강조 표시（주황색）",
+                    "<strong>경로 클릭</strong> 또는 <strong>'숨기기'버튼</strong>: 표시/숨기기 전환",
+                    "<strong>숨긴 항목 삭제</strong>: 숨긴 경로 영구 삭제（취소 가능）",
+                    "<strong>실행 취소</strong>: 마지막 작업 복원（20 회 지원）",
+                    "<strong>변경 사항 저장</strong>: 최종 SVG 파일 다운로드"
+                ]
+            }
+        };
+        
+        let currentLang = 'zh';
+        let currentSVG = null;
+        let pathStates = [];
+        let undoHistory = [];
+        let originalSVGContent = null;
+        
+        // 初始化语言切换按钮
+        function initLangButtons() {
+            document.getElementById('lang-zh').onclick = () => switchLang('zh');
+            document.getElementById('lang-en').onclick = () => switchLang('en');
+            document.getElementById('lang-ja').onclick = () => switchLang('ja');
+            document.getElementById('lang-ko').onclick = () => switchLang('ko');
+        }
+        
+        // 页面加载完成后初始化
+        window.addEventListener('DOMContentLoaded', initLangButtons);
+        
+        function switchLang(lang) {
+            currentLang = lang;
+            
+            document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`lang-${lang}`).classList.add('active');
+            
+            const t = translations[lang];
+            document.getElementById('title').textContent = t.title;
+            document.getElementById('author').textContent = t.author;
+            document.getElementById('origin').textContent = t.origin;
+            document.getElementById('openFile').textContent = t.openFile;
+            document.getElementById('showAll').textContent = t.showAll;
+            document.getElementById('hideAll').textContent = t.hideAll;
+            document.getElementById('deleteHidden').textContent = t.deleteHidden;
+            document.getElementById('save').textContent = t.save;
+            document.getElementById('undo').textContent = t.undo;
+            document.getElementById('clearUndo').textContent = t.clearUndo;
+            document.getElementById('emptyState').textContent = t.emptyState;
+            document.getElementById('emptyPathList').textContent = t.emptyPathList;
+            document.getElementById('undoHistory').textContent = t.undoHistory;
+            document.getElementById('clickToRestore').textContent = t.clickToRestore;
+            document.getElementById('total').textContent = t.total;
+            document.getElementById('visible').textContent = t.visible;
+            document.getElementById('hidden').textContent = t.hidden;
+            
+            const tipsList = document.getElementById('tipsList');
+            tipsList.innerHTML = t.tips.map(tip => `<li>${tip}</li>`).join('');
+            
+            document.querySelectorAll('.toggle-btn').forEach(btn => {
+                const pathItem = btn.closest('.path-item');
+                if (pathItem) {
+                    const pathIndex = parseInt(pathItem.dataset.index);
+                    btn.textContent = pathStates[pathIndex] ? t.hide : t.show;
+                }
+            });
+            
+            if (currentSVG) parsePaths();
+        }
+        
+        function loadSVG(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileInfo').style.display = 'flex';
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                currentSVG = e.target.result;
+                originalSVGContent = currentSVG;
+                document.getElementById('svgContainer').innerHTML = currentSVG;
+                parsePaths();
+                undoHistory = [];
+                updateUndoPanel();
+            };
+            reader.readAsText(file);
+        }
+        
+        function parsePaths() {
+            const svg = document.querySelector('#svgContainer svg');
+            if (!svg) return;
+            
+            const paths = svg.querySelectorAll('path');
+            const pathList = document.getElementById('pathList');
+            pathList.innerHTML = '';
+            
+            pathStates = new Array(paths.length).fill(true);
+            
+            paths.forEach((path, index) => {
+                path.dataset.index = index;
+                path.addEventListener('mouseenter', () => { highlightPath(index); highlightListItem(index); });
+                path.addEventListener('mouseleave', () => { unhighlightPath(index); unhighlightListItem(index); });
+                path.addEventListener('click', () => togglePath(index));
+                
+                const pathItem = document.createElement('div');
+                pathItem.className = 'path-item';
+                pathItem.id = `path-item-${index}`;
+                pathItem.dataset.index = index;
+                pathItem.addEventListener('mouseenter', () => { highlightPath(index); pathItem.classList.add('hover'); });
+                pathItem.addEventListener('mouseleave', () => { unhighlightPath(index); pathItem.classList.remove('hover'); });
+                
+                const number = document.createElement('span');
+                number.className = 'path-number';
+                number.textContent = index + 1;
+                
+                const info = document.createElement('span');
+                info.className = 'path-info';
+                info.textContent = `Path ${index + 1}`;
+                
+                const toggleBtn = document.createElement('button');
+                toggleBtn.className = 'action-btn toggle-btn';
+                toggleBtn.textContent = translations[currentLang].hide;
+                toggleBtn.onclick = (e) => { e.stopPropagation(); togglePath(index); };
+                
+                pathItem.appendChild(number);
+                pathItem.appendChild(info);
+                pathItem.appendChild(toggleBtn);
+                pathItem.onclick = () => togglePath(index);
+                pathList.appendChild(pathItem);
+            });
+            
+            updateStats();
+        }
+        
+        function highlightPath(index) {
+            const svg = document.querySelector('#svgContainer svg');
+            const paths = svg.querySelectorAll('path');
+            if (paths[index]) { paths[index].style.stroke = '#ff9800'; paths[index].style.strokeWidth = '5px'; }
+        }
+        
+        function unhighlightPath(index) {
+            const svg = document.querySelector('#svgContainer svg');
+            const paths = svg.querySelectorAll('path');
+            if (paths[index]) { paths[index].style.stroke = ''; paths[index].style.strokeWidth = ''; }
+        }
+        
+        function highlightListItem(index) {
+            const pathItem = document.getElementById(`path-item-${index}`);
+            if (pathItem) pathItem.classList.add('hover');
+        }
+        
+        function unhighlightListItem(index) {
+            const pathItem = document.getElementById(`path-item-${index}`);
+            if (pathItem) pathItem.classList.remove('hover');
+        }
+        
+        function togglePath(index) {
+            saveUndoState(`Toggle Path ${index + 1}`);
+            const svg = document.querySelector('#svgContainer svg');
+            const paths = svg.querySelectorAll('path');
+            const pathItem = document.getElementById(`path-item-${index}`);
+            const toggleBtn = pathItem.querySelector('.toggle-btn');
+            
+            pathStates[index] = !pathStates[index];
+            if (pathStates[index]) {
+                paths[index].classList.remove('deleted');
+                pathItem.classList.remove('deleted');
+                toggleBtn.textContent = translations[currentLang].hide;
+            } else {
+                paths[index].classList.add('deleted');
+                pathItem.classList.add('deleted');
+                toggleBtn.textContent = translations[currentLang].show;
+            }
+            updateStats();
+        }
+        
+        function toggleAll(show) {
+            if (pathStates.every(s => s === show)) return;
+            saveUndoState(show ? 'Show All' : 'Hide All');
+            const svg = document.querySelector('#svgContainer svg');
+            const paths = svg.querySelectorAll('path');
+            const pathItems = document.querySelectorAll('.path-item');
+            const toggleBtns = document.querySelectorAll('.toggle-btn');
+            
+            pathStates = new Array(paths.length).fill(show);
+            paths.forEach((path, index) => show ? path.classList.remove('deleted') : path.classList.add('deleted'));
+            pathItems.forEach((item, index) => show ? item.classList.remove('deleted') : item.classList.add('deleted'));
+            toggleBtns.forEach(btn => btn.textContent = show ? translations[currentLang].hide : translations[currentLang].show);
+            updateStats();
+        }
+        
+        function deleteSelected() {
+            const hiddenIndices = pathStates.map((s, i) => s ? -1 : i).filter(i => i !== -1);
+            if (hiddenIndices.length === 0) { alert(translations[currentLang].noHiddenPaths); return; }
+            if (!confirm(translations[currentLang].confirmDelete.replace('{count}', hiddenIndices.length))) return;
+            
+            saveUndoState(`Delete ${hiddenIndices.length} paths`);
+            const svg = document.querySelector('#svgContainer svg');
+            const paths = svg.querySelectorAll('path');
+            
+            for (let i = pathStates.length - 1; i >= 0; i--) {
+                if (!pathStates[i]) { paths[i].remove(); document.getElementById(`path-item-${i}`).remove(); }
+            }
+            
+            pathStates = pathStates.filter(s => s);
+            svg.querySelectorAll('path').forEach((path, index) => path.dataset.index = index);
+            parsePaths();
+            updateStats();
+        }
+        
+        function saveUndoState(action) {
+            const svg = document.querySelector('#svgContainer svg');
+            if (!svg) return;
+            undoHistory.push({ svgContent: svg.outerHTML, pathStates: [...pathStates], action, timestamp: new Date().toLocaleTimeString() });
+            if (undoHistory.length > 20) undoHistory.shift();
+            updateUndoPanel();
+        }
+        
+        function undo() {
+            if (undoHistory.length === 0) { alert(translations[currentLang].noUndo); return; }
+            const lastState = undoHistory.pop();
+            document.getElementById('svgContainer').innerHTML = lastState.svgContent;
+            pathStates = [...lastState.pathStates];
+            const svg = document.querySelector('#svgContainer svg');
+            svg.querySelectorAll('path').forEach((path, index) => {
+                path.dataset.index = index;
+                path.addEventListener('mouseenter', () => { highlightPath(index); highlightListItem(index); });
+                path.addEventListener('mouseleave', () => { unhighlightPath(index); unhighlightListItem(index); });
+                path.addEventListener('click', () => togglePath(index));
+            });
+            parsePaths();
+            updateUndoPanel();
+            updateStats();
+        }
+        
+        function clearUndo() {
+            if (undoHistory.length === 0) return;
+            if (!confirm(translations[currentLang].confirmClearUndo)) return;
+            undoHistory = [];
+            updateUndoPanel();
+        }
+        
+        function updateUndoPanel() {
+            const undoPanel = document.getElementById('undoPanel');
+            const undoList = document.getElementById('undoList');
+            const undoBtn = document.getElementById('undoBtn');
+            
+            if (undoHistory.length === 0) {
+                undoPanel.style.display = 'none';
+                undoBtn.disabled = true;
+            } else {
+                undoPanel.style.display = 'block';
+                undoBtn.disabled = false;
+                undoList.innerHTML = undoHistory.slice().reverse().map((state, index) => 
+                    `<div class="undo-item"><span>${state.action} <small style="color:#999">(${state.timestamp})</small></span><button class="info" onclick="undoTo(${undoHistory.length - 1 - index})">${translations[currentLang].undo}</button></div>`
+                ).join('');
+            }
+        }
+        
+        function undoTo(index) { while (undoHistory.length > index) undo(); }
+        
+        function updateStats() {
+            const svg = document.querySelector('#svgContainer svg');
+            const paths = svg ? svg.querySelectorAll('path') : [];
+            document.getElementById('totalCount').textContent = paths.length;
+            document.getElementById('visibleCount').textContent = pathStates.filter(s => s).length;
+            document.getElementById('hiddenCount').textContent = paths.length - pathStates.filter(s => s).length;
+        }
+        
+        function saveSVG() {
+            const svg = document.querySelector('#svgContainer svg');
+            if (!svg) { alert(translations[currentLang].noSVG); return; }
+            svg.querySelectorAll('path').forEach(path => { path.classList.remove('deleted'); path.style.stroke = ''; path.style.strokeWidth = ''; });
+            const blob = new Blob([svg.outerHTML], { type: 'image/svg+xml' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'edited_contour.svg';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>
